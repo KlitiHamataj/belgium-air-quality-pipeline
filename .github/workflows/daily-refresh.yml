@@ -70,6 +70,17 @@ jobs:
       - name: Ingest IRCELINE and Open-Meteo
         run: python -m src.ingestion.run_all "$LOOKBACK_HOURS"
 
+      # Saved before any check runs: raw data is unvalidated input, and keeping it means
+      # a failed check delays the dashboard instead of losing that day's data.
+      - name: Save raw data history
+        run: |
+          if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --prerelease --title "Latest pipeline data" \
+              --notes "Rolling data snapshot, replaced daily by the Daily refresh workflow."
+          fi
+          tar -czf raw-data.tar.gz -C data/raw .
+          gh release upload "$RELEASE_TAG" raw-data.tar.gz --clobber
+
       - name: dbt run
         working-directory: dbt
         run: |
@@ -97,14 +108,6 @@ jobs:
           EOF
 
       # Only reached if every step above succeeded, so a failed check leaves the
-      # previous good data in place.
-      - name: Publish to data-latest release
-        run: |
-          if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --prerelease --title "Latest pipeline data" \
-              --notes "Rolling data snapshot, replaced daily by the Daily refresh workflow."
-          fi
-          tar -czf raw-data.tar.gz -C data/raw .
-          # Raw history first: if the warehouse upload then fails, tomorrow's run still has it.
-          gh release upload "$RELEASE_TAG" raw-data.tar.gz --clobber
-          gh release upload "$RELEASE_TAG" data/warehouse/air_quality.duckdb --clobber
+      # previous good warehouse on the dashboard.
+      - name: Publish warehouse to data-latest release
+        run: gh release upload "$RELEASE_TAG" data/warehouse/air_quality.duckdb --clobber

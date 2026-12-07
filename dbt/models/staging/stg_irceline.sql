@@ -57,9 +57,10 @@ cleaned as (
 
 select
     station_id,
-    station_label,
-    latitude,
-    longitude,
+    -- Station attributes can change upstream (e.g. a rename); use the latest everywhere
+    first_value(station_label) over latest_first as station_label,
+    first_value(latitude) over latest_first as latitude,
+    first_value(longitude) over latest_first as longitude,
     pollutant,
     measured_at,
     measurement_value,
@@ -68,3 +69,7 @@ select
     data_source
 from cleaned
 where _row_num = 1
+window latest_first as (
+    partition by station_id
+    order by ingested_at desc, measured_at desc
+)
