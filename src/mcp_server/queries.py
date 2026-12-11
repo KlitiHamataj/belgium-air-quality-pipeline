@@ -1,5 +1,6 @@
 """SQL queries behind the MCP server"""
 
+from datetime import date
 from typing import Any
 
 import duckdb
@@ -18,5 +19,6 @@ def data_status(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     return {
         "first_date": first_date,
         "latest_date": latest_date,
-        "station_count": station_count
+        "station_count": station_count,
+        "days_since_latest": (date.today() - latest_date).days,
     }
