@@ -1,11 +1,19 @@
 """MCP server exposing air quality data to AI assistants"""
 
+from datetime import date
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from src.mcp_server.queries import data_status, find_stations_by_name, find_stations_nearby
+from src.mcp_server.queries import (
+    data_status,
+    find_stations_by_name,
+    find_stations_nearby,
+    station_daily,
+    station_label,
+)
 from src.mcp_server.warehouse import connect
 
 mcp = MCPServer("belgium-air-quality")
@@ -61,6 +69,40 @@ def find_nearby_stations(
         }
     return {"stations": stations}
 
+
+@mcp.tool()
+def get_station_daily(
+    station_id: Annotated[str, Field(description="ID from a find tool, e.g. '1110'")],
+    start_date: Annotated[date | None, Field(description="First day, YYYY-MM-DD")] = None,
+    end_date: Annotated[date | None, Field(description="Last day, YYYY-MM-DD")] = None,
+    limit: Annotated[int, Field(ge=1, le=90, description="Maximum days to return")] = 14,
+) -> dict[str, Any]:
+    """Get daily air quality and weather for one Belgian station, newest day first.
+
+    Get the station_id from find_stations or find_nearby_stations first.
+
+    belaqi runs from 1 (best) to 10 (worst). It is computed from daily averages,
+    so it is an estimate, not the official real-time index. It only covers the
+    pollutants that station measures, so say which ones when comparing stations.
+    pm25, pm10, no2 and o3 are daily averages in µg/m³. null means not measured, not zero.
+    measurement_count is the number of hourly readings across all pollutants. A full
+    day has about 24 per pollutant, so a low count means the day is incomplete.
+    """
+    if start_date and end_date and start_date > end_date:
+        raise ToolError("start_date must not be after end_date.")
+
+    with connect() as con:
+        label = station_label(con, station_id)
+        if label is None:
+            raise ToolError(f"No station with ID '{station_id}'. Use find_stations to get one.")
+        days = station_daily(con, station_id, start_date, end_date, limit + 1)
+
+    return {
+        "station_id": station_id,
+        "station_label": label,
+        "days": days[:limit],
+        "truncated": len(days) > limit,
+    }
 
 if __name__ == "__main__":
     mcp.run()

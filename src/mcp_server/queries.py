@@ -74,3 +74,51 @@ def find_stations_nearby(
     """Return the stations within radius_km of a point, closest first."""
     params = {"lat": lat, "lon": lon, "radius_km": radius_km, "limit": limit}
     return _fetch_dicts(con, FIND_NEARBY_SQL, params)
+
+STATION_LABEL_SQL = """
+    select station_label
+    from main_marts.mart_station_summary
+    where station_id = ?
+"""
+
+STATION_DAILY_SQL = """
+    select
+        measurement_date as date,
+        belaqi_overall as belaqi,
+        belaqi_label,
+        round(avg_pm25, 1) as pm25,
+        round(avg_pm10, 1) as pm10,
+        round(avg_no2, 1) as no2,
+        round(avg_o3, 1) as o3,
+        round(avg_temperature, 1) as temperature_c,
+        round(avg_wind_speed, 1) as wind_speed_kmh,
+        measurement_count
+    from main_marts.mart_daily_aqi
+    where station_id = $station_id
+        and ($start_date is null or measurement_date >= $start_date)
+        and ($end_date is null or measurement_date <= $end_date)
+    order by measurement_date desc
+    limit $limit
+"""
+
+def station_label(con: duckdb.DuckDBPyConnection, station_id: str) -> str | None:
+    """Return the station's label, or None if there is no such station."""
+    row = con.execute(STATION_LABEL_SQL, [station_id]).fetchone()
+    return row[0] if row else None
+
+
+def station_daily(
+    con: duckdb.DuckDBPyConnection,
+    station_id: str,
+    start_date: date | None,
+    end_date: date | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Return a station's daily air quality, newest day first."""
+    params = {
+        "station_id": station_id,
+        "start_date": start_date,
+        "end_date": end_date,
+        "limit": limit,
+    }
+    return _fetch_dicts(con, STATION_DAILY_SQL, params)
