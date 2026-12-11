@@ -1,7 +1,7 @@
 """MCP server exposing air quality data to AI assistants"""
 
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -11,6 +11,7 @@ from src.mcp_server.queries import (
     data_status,
     find_stations_by_name,
     find_stations_nearby,
+    ranked_stations,
     station_daily,
     station_label,
 )
@@ -103,6 +104,40 @@ def get_station_daily(
         "days": days[:limit],
         "truncated": len(days) > limit,
     }
+
+@mcp.tool()
+def rank_stations(
+    pollutant: Annotated[
+        Literal["pm25", "pm10", "no2", "o3"], Field(description="Pollutant to rank by")
+    ],
+    worst_first: Annotated[
+        bool, Field(description="True for most polluted first, False for cleanest first")
+    ] = True,
+    start_date: Annotated[date | None, Field(description="First day, YYYY-MM-DD")] = None,
+    end_date: Annotated[date | None, Field(description="Last day, YYYY-MM-DD")] = None,
+    limit: Annotated[int, Field(ge=1, le=50, description="Maximum stations to return")] = 10,
+) -> dict[str, Any]:
+    """Rank Belgian air quality stations by their average level of one pollutant.
+
+    Use this to find the most polluted or cleanest places, or to compare places.
+    Without dates, it covers all available data.
+
+    mean_value and highest_day are daily averages in µg/m³. Only stations that measure
+    the pollutant on at least half as many days as the best-covered station are ranked.
+    For overall air quality, pm25 is a good default; say which pollutant you used.
+    """
+    if start_date and end_date and start_date > end_date:
+        raise ToolError("start_date must not be after end_date.")
+
+    with connect() as con:
+        stations = ranked_stations(con, pollutant, worst_first, start_date, end_date, limit)
+
+    if not stations:
+        return {
+            "stations": [],
+            "hint": "No data for those dates. Use get_data_status to see the available period.",
+        }
+    return {"pollutant": pollutant, "unit": "µg/m³", "stations": stations}
 
 if __name__ == "__main__":
     mcp.run()
