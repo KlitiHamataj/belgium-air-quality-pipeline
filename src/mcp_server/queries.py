@@ -24,8 +24,7 @@ def data_status(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     }
 
 def _fetch_dicts(
-    con: duckdb.DuckDBPyConnection, sql: str, params: list[Any]
-) -> list[dict[str, Any]]:
+    con: duckdb.DuckDBPyConnection, sql: str, params: list[Any] | dict[str, Any]):
     """Run a query and return each row as a dict keyed by column name."""
     cursor = con.execute(sql, params)
     columns = [column[0] for column in cursor.description]
@@ -47,3 +46,31 @@ FIND_STATIONS_SQL = """
 def find_stations_by_name(con: duckdb.DuckDBPyConnection, name: str) -> list[dict[str, Any]]:
     """Return the stations whose label contains the name, ignoring case and accents."""
     return _fetch_dicts(con, FIND_STATIONS_SQL, [name.strip()])
+
+FIND_NEARBY_SQL = """
+    with distances as (
+        select
+            station_id,
+            station_label,
+            last_measurement,
+            6371 * acos(least(1, greatest(-1,
+                cos(radians($lat)) * cos(radians(station_lat))
+                * cos(radians(station_lon) - radians($lon))
+                + sin(radians($lat)) * sin(radians(station_lat))
+            ))) as km
+        from main_marts.mart_station_summary
+    )
+    select station_id, station_label, round(km, 1) as distance_km, last_measurement
+    from distances
+    where km <= $radius_km
+    order by km
+    limit $limit
+"""
+
+
+def find_stations_nearby(
+    con: duckdb.DuckDBPyConnection, lat: float, lon: float, radius_km: float, limit: int
+) -> list[dict[str, Any]]:
+    """Return the stations within radius_km of a point, closest first."""
+    params = {"lat": lat, "lon": lon, "radius_km": radius_km, "limit": limit}
+    return _fetch_dicts(con, FIND_NEARBY_SQL, params)

@@ -1,10 +1,11 @@
 """MCP server exposing air quality data to AI assistants"""
 
-from typing import Any
+from typing import Annotated, Any
 
 from mcp.server import MCPServer
+from pydantic import Field
 
-from src.mcp_server.queries import data_status, find_stations_by_name
+from src.mcp_server.queries import data_status, find_stations_by_name, find_stations_nearby
 from src.mcp_server.warehouse import connect
 
 mcp = MCPServer("belgium-air-quality")
@@ -34,6 +35,29 @@ def find_stations(name: str) -> dict[str, Any]:
         return {
             "stations": [],
             "hint": f"No station matches '{name}'. Try the Dutch or French place name.",
+        }
+    return {"stations": stations}
+
+
+@mcp.tool()
+def find_nearby_stations(
+    lat: Annotated[float, Field(ge=-90, le=90, description="Latitude, e.g. 50.85")],
+    lon: Annotated[float, Field(ge=-180, le=180, description="Longitude, e.g. 4.35")],
+    radius_km: Annotated[float, Field(gt=0, le=100, description="Search radius in km")] = 10,
+    limit: Annotated[int, Field(ge=1, le=50, description="Maximum stations to return")] = 10,
+) -> dict[str, Any]:
+    """Find Belgian air quality stations near a location, closest first.
+
+    Use this for a city, address or landmark: pass its approximate coordinates.
+    Best choice for Brussels, whose stations are labelled with many different names.
+    """
+    with connect() as con:
+        stations = find_stations_nearby(con, lat, lon, radius_km, limit)
+
+    if not stations:
+        return {
+            "stations": [],
+            "hint": f"No station within {radius_km} km. Try a larger radius_km, up to 100.",
         }
     return {"stations": stations}
 
