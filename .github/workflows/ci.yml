@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install ruff pytest httpx pyarrow duckdb=1.5.3 python-dotenv tenacity "mcp>=2.3,<3"
+          pip install ruff pytest httpx pyarrow duckdb==1.5.3 python-dotenv tenacity "mcp>=2.3,<3"
 
       - name: Lint with ruff
         run: ruff check src/ tests/
