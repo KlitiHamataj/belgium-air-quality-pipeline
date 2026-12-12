@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "belgium-air-quality": {
+      "type": "stdio",
+      "command": "venv/bin/python",
+      "args": [
+        "-m",
+        "src.mcp_server.server"
+      ],
+      "env": {}
+    }
+  }
+}

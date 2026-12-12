@@ -31,21 +31,32 @@ def _fetch_dicts(
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 FIND_STATIONS_SQL = """
+    with search as (
+        select trim(regexp_replace(strip_accents(lower($name)), '[^a-z0-9]+', ' ', 'g')) as words
+    )
     select
         station_id,
         station_label,
         round(station_lat, 4) as latitude,
         round(station_lon, 4) as longitude,
         last_measurement
-    from main_marts.mart_station_summary
-    where contains(strip_accents(lower(station_label)), strip_accents(lower(?)))
+    from main_marts.mart_station_summary, search
+    where search.words <> ''
+        and contains(
+            ' ' || regexp_replace(strip_accents(lower(station_label)), '[^a-z0-9]+', ' ', 'g'),
+            ' ' || search.words
+        )
     order by station_label
 """
 
 
 def find_stations_by_name(con: duckdb.DuckDBPyConnection, name: str) -> list[dict[str, Any]]:
-    """Return the stations whose label contains the name, ignoring case and accents."""
-    return _fetch_dicts(con, FIND_STATIONS_SQL, [name.strip()])
+    """Return the stations with a word in their label that starts with the name.
+
+    Case, accents and punctuation are ignored, so "liege" finds "Liège (ISSeP)",
+    and "gent" finds "Gent" but not "Régent".
+    """
+    return _fetch_dicts(con, FIND_STATIONS_SQL, {"name": name})
 
 FIND_NEARBY_SQL = """
     with distances as (

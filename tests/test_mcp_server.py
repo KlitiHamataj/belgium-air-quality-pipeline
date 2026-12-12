@@ -109,6 +109,23 @@ def test_data_status():
 def test_find_stations_ignores_case_accents_and_spaces(name):
     assert station_ids(call_ok("find_stations", name=name)) == ["1"]
 
+def test_find_stations_matches_the_start_of_words_only():
+    con = duckdb.connect(str(warehouse.get_warehouse_path()))
+    con.execute("""
+        INSERT INTO main_marts.mart_station_summary
+        VALUES ('4', '41REG1 - Brussel (Bld du Régent)', 50.84, 4.37, DATE '2026-01-03')
+    """)
+    con.close()
+
+    assert station_ids(call_ok("find_stations", name="gent")) == ["2"]
+    assert station_ids(call_ok("find_stations", name="regent")) == ["4"]
+    assert station_ids(call_ok("find_stations", name="bld du reg")) == ["4"]
+
+
+@pytest.mark.parametrize("name", ["", "%", " - "])
+def test_find_stations_needs_letters_or_digits(name):
+    assert call_ok("find_stations", name=name)["stations"] == []
+
 
 def test_find_stations_gives_a_hint_when_nothing_matches():
     data = call_ok("find_stations", name="Ghent")
