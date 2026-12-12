@@ -11,7 +11,7 @@ sources:
   - code: tests/test_mcp_warehouse.py
   - code: .mcp.json
   - ext:  https://py.sdk.modelcontextprotocol.io/
-verified_at: cdb8f3a4
+verified_at: 98164157
 ---
 
 # MCP server
@@ -34,7 +34,7 @@ contract. User-facing setup is in the README's "MCP Server" section.
   `get_data_status` returns `days_since_latest`, so a client can tell
 - Every connection is read-only (`src/mcp_server/warehouse.py:72`) and closed after each call
 - Tool errors that the model can fix raise `ToolError` with a next step, such as an unknown
-  station ID (`src/mcp_server/server.py:98`)
+  station ID (`src/mcp_server/server.py:99`)
 - Tests call the tools through a real MCP client against a small temporary warehouse
   (`tests/test_mcp_server.py`), so they need no network
 
@@ -62,7 +62,7 @@ contract. User-facing setup is in the README's "MCP Server" section.
 
 > ⚠️ **Don't rank by `belaqi_overall`.** Only 28 of 123 stations measure all four
 > pollutants, and the index only covers what a station measures. An NO₂-only station
-> scores "Very Good" whatever the PM. `rank_stations` ranks one pollutant at a time and
+> is rated on NO₂ alone, however high the PM. `rank_stations` ranks one pollutant at a time and
 > skips stations with under half the best coverage (`src/mcp_server/queries.py:165`).
 
 > ⚠️ **Precipitation is deliberately not served.** `mart_daily_aqi` sums it once per

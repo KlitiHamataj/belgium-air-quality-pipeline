@@ -47,3 +47,11 @@ Append-only. Newest entries at the bottom.
 - [[mcp-server]]: `verified_at` set to cdb8f3a4, the CI pin fix it describes; file names
   in "How it fits" written as full paths.
 - Unclassified: `README.md`, `.gitignore`, `src/bi/__init__.py`. No new page proposed.
+
+## [2026-12-12] sync | mcp-server after the BelAQI fix
+
+- 98164157 rewrote the BelAQI scale (`dbt/models/marts/mart_daily_aqi.sql`,
+  `int_belaqi_scale`) and added a line to the `get_station_daily` docstring.
+- [[mcp-server]]: citation moved to `src/mcp_server/server.py:99`; the "Don't rank by
+  `belaqi_overall`" trap no longer quotes a label from the old scale. Other citations re-checked.
+- Unclassified: the dbt marts, macro and tests have no page yet.
