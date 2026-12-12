@@ -2,7 +2,7 @@
 title: Daily refresh and data publishing
 type: operation
 created: 2026-11-11
-updated: 2026-12-07
+updated: 2026-12-12
 sources:
   - code: .github/workflows/daily-refresh.yml
   - code: src/dashboard/app.py
@@ -10,7 +10,8 @@ sources:
   - code: src/ingestion/weather.py
   - code: dbt/models/staging/stg_irceline.sql
   - code: requirements.txt
-verified_at: ff61ab4
+  - code: .github/workflows/ci.yml
+verified_at: cdb8f3a4
 ---
 
 # Daily refresh and data publishing
@@ -65,10 +66,12 @@ place and has a stable URL.
 > `src/ingestion/weather.py:157`). With date-only names, a second run on the same day
 > overwrote the first, so a short re-run after a 7-day backfill would drop six days.
 
-> ⚠️ DuckDB is pinned to the same version in the workflow
-> (`.github/workflows/daily-refresh.yml:49`) and in `requirements.txt:10`, which Streamlit
-> Cloud installs. A file written by a newer DuckDB may not open in an older one; bump both
-> together.
+> ⚠️ DuckDB is pinned to the same version everywhere the published file is written or
+> read: the workflow that writes it (`.github/workflows/daily-refresh.yml:49`),
+> `requirements.txt:10` (Streamlit Cloud and the [[mcp-server]], which both open the
+> release asset), CI (`.github/workflows/ci.yml:24`), and the Metabase driver
+> ([[metabase]]). A file written by a newer DuckDB may not open in an older one; bump them
+> all together.
 
 > ⚠️ Keep the raw upload before the checks (`.github/workflows/daily-refresh.yml:75`).
 > Until 2026-12-07 it sat in the final publish step, so from 17 Nov to 6 Dec every failed

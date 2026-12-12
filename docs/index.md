@@ -10,6 +10,8 @@ repository. The rules are in [`CLAUDE.md`](CLAUDE.md).
 This wiki grows as work touches new areas. So far:
 
 1. [[daily-refresh]] -- how the live dashboard gets fresh data every day, and its traps
+2. [[mcp-server]] -- how AI assistants query the data, and what not to change
+3. [[metabase]] -- optional local BI, and why it reads a snapshot
 
 ---
 
@@ -21,6 +23,7 @@ This wiki grows as work touches new areas. So far:
 
 ## subsystems
 
+- [[mcp-server]] -- tools for AI assistants over the published warehouse, and their traps
 
 ## decisions
 
