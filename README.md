@@ -32,7 +32,7 @@ marts
 - **Ingests** hourly PM2.5, PM10, NO₂, and O₃ readings from 120+ Belgian monitoring stations via the IRCELINE SOS API
 - **Enriches** pollution data with weather conditions (temperature, wind speed, boundary layer height) from Open-Meteo
 - **Transforms** raw data through a dbt layer: cleaning, deduplication, pollutant name standardization, and weather-station joining
-- **Computes** Belgium's official BelAQI index (1-10 scale) per station per day
+- **Computes** Belgium's BelAQI index (1-10 scale, IRCEL-CELINE's 2022 revision) per station per day
 - **Validates** data quality using dbt tests and Great Expectations (null checks, range validation, coordinate bounds, uniqueness)
 - **Serves** results through a FastAPI REST API with geospatial queries (find stations within N km of any coordinate)
 - **Visualizes** everything in a Streamlit dashboard with an interactive Folium map, Plotly time series, and weather correlation charts
@@ -136,7 +136,7 @@ An [MCP](https://modelcontextprotocol.io) server lets AI assistants such as Clau
 venv/bin/python -m src.mcp_server.server   # run from the project root; speaks MCP over stdio
 ```
 
-The BelAQI values are computed from daily averages: an estimate, not the official real-time index.
+The BelAQI values follow IRCEL-CELINE's daily index, computed from this pipeline's data: they can differ from IRCEL-CELINE's published values and are not the real-time index.
 
 ## dbt Model Lineage
 
@@ -149,15 +149,24 @@ Raw Parquet
 
 ## BelAQI Index
 
-The pipeline computes Belgium's official Air Quality Index (revised November 2022, aligned with WHO 2021 guidelines). The overall index equals the worst sub-index across PM2.5, PM10, NO₂, and O₃.
+The pipeline computes Belgium's BelAQI daily index as revised by [IRCEL-CELINE](https://www.irceline.be/en/air-quality/measurements/belaqi-2022/info_nov2022) in November 2022, based on the WHO 2021 guidelines. Each pollutant gets a sub-index, and the overall index is the worst of them. PM and NO₂ use the daily mean; O₃ uses the daily maximum 8-hour mean. Concentrations in µg/m³:
 
-| Index | Label | PM2.5 (µg/m³) | PM10 (µg/m³) | NO₂ (µg/m³) |
-|-------|-------|---------------|-------------|-------------|
-| 1-2 | Very Good | 0-10 | 0-20 | 0-20 |
-| 3-4 | Good | 10-25 | 20-40 | 20-50 |
-| 5-6 | Moderate | 25-45 | 40-60 | 50-100 |
-| 7-8 | Poor | 45-65 | 60-80 | 100-200 |
-| 9-10 | Very Poor | 65+ | 80+ | 200+ |
+| Index | Label | PM2.5 | PM10 | NO₂ | O₃ |
+|-------|-------|-------|------|-----|----|
+| 1 | Excellent | 0–2.5 | 0–5 | 0–5 | 0–30 |
+| 2 | Very good | 2.6–5 | 6–15 | 6–10 | 31–60 |
+| 3 | Good | 5.1–7.5 | 16–25 | 11–15 | 61–70 |
+| 4 | Fairly good | 7.6–10 | 26–35 | 16–20 | 71–80 |
+| 5 | Moderate | 11–15 | 36–45 | 21–25 | 81–100 |
+| 6 | Poor | 16–25 | 46–60 | 26–30 | 101–130 |
+| 7 | Very poor | 26–35 | 61–70 | 31–35 | 131–160 |
+| 8 | Bad | 36–40 | 71–80 | 36–40 | 161–190 |
+| 9 | Very bad | 41–50 | 81–100 | 41–50 | 191–220 |
+| 10 | Horrible | >50 | >100 | >50 | >220 |
+
+The index covers only the pollutants a station measures, so stations measuring fewer pollutants can look cleaner. The thresholds live in `dbt/models/intermediate/int_belaqi_scale.sql`.
+
+> **Correction (December 2026).** Until this fix, the pipeline used thresholds that did not match the official revised index: they were close to the 2017 scale for PM, far too lenient for NO₂, and rated O₃ on its daily average instead of the maximum 8-hour mean. Published values were therefore too optimistic. For example, Bruxelles (Sainte-Catherine) on 9 December 2026 had a daily NO₂ mean of 27.75 µg/m³: the old scale gave 3 (Good), the official index gives 6 (Poor). Every day is recomputed from the raw history on the next refresh, so the dashboard shows corrected values for the whole period, not only from the fix onward.
 
 ## Project Structure
 
