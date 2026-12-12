@@ -38,8 +38,8 @@ station_stats as (
         -- BelAQI distribution
         round(avg(belaqi_overall), 1) as mean_belaqi,
         max(belaqi_overall) as worst_belaqi,
-        count(case when belaqi_overall >= 7 then 1 end) as days_poor_or_worse,
-        count(case when belaqi_overall <= 4 then 1 end) as days_good_or_better,
+        count(case when belaqi_overall >= 6 then 1 end) as days_poor_or_worse,  -- 6 = Poor
+        count(case when belaqi_overall <= 3 then 1 end) as days_good_or_better,  -- 3 = Good
 
         -- Weather correlations (averages during measurements)
         round(avg(avg_temperature), 1) as mean_temperature,

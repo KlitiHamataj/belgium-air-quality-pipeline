@@ -82,9 +82,10 @@ def get_station_daily(
 
     Get the station_id from find_stations or find_nearby_stations first.
 
-    belaqi runs from 1 (best) to 10 (worst). It is computed from daily averages,
-    so it is an estimate, not the official real-time index. It only covers the
-    pollutants that station measures, so say which ones when comparing stations.
+    belaqi runs from 1 (best) to 10 (worst). It follows IRCEL-CELINE's daily index
+    (revised 2022) computed from this pipeline's data, so it can differ from
+    IRCEL-CELINE's published values. It only covers the pollutants that station
+    measures, so say which ones when comparing stations.
     pm25, pm10, no2 and o3 are daily averages in µg/m³. null means not measured, not zero.
     measurement_count is the number of hourly readings across all pollutants. A full
     day has about 24 per pollutant, so a low count means the day is incomplete.
