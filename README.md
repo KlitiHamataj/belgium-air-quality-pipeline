@@ -38,6 +38,7 @@ marts
 - **Visualizes** everything in a Streamlit dashboard with an interactive Folium map, Plotly time series, and weather correlation charts
 - **Refreshes** the live dashboard daily with a scheduled GitHub Actions workflow (ingest → dbt run → dbt test → Great Expectations → publish). The refreshed warehouse is only published when every check passes
 - **Orchestrates** the same pipeline locally with an Airflow DAG in Docker Compose (the local equivalent of the GitHub Actions refresh)
+- **Answers questions in plain language** through an MCP server, so AI assistants like Claude can query the latest data: find stations by name or location, read daily history, and rank stations by pollutant
 
 ## Tech Stack
 
@@ -50,6 +51,7 @@ marts
 | Data Quality | dbt tests, Great Expectations | Validation gates |
 | Orchestration | GitHub Actions (production), Apache Airflow in Docker Compose (local) | Daily refresh of the live dashboard; Airflow DAG is the local equivalent |
 | API | FastAPI | REST endpoints with geo queries |
+| AI access | MCP Python SDK | Tools that let AI assistants query the marts |
 | Dashboard | Streamlit, Folium, Plotly | Interactive visualization |
 | BI (optional, local) | Metabase + DuckDB driver | Self-service questions and dashboards on the marts |
 | Infrastructure | Docker Compose | Full stack in one command |
@@ -114,6 +116,28 @@ Metabase reads a **snapshot**, not the live warehouse: DuckDB file locks would o
 | `GET /stations/{id}/daily` | Daily AQI time series for a station |
 | `GET /nearby?lat=50.85&lon=4.35&radius_km=10` | Geospatial query: stations near a point |
 
+## MCP Server
+
+An [MCP](https://modelcontextprotocol.io) server lets AI assistants such as Claude query the data directly. It reads the latest published warehouse, the same one the live dashboard uses, and caches it for an hour.
+
+| Tool | Description |
+|------|-------------|
+| `get_data_status` | Date range, station count, days since the latest data |
+| `find_stations` | Stations by name, ignoring case and accents ("liege", "Gent") |
+| `find_nearby_stations` | Stations within N km of a coordinate, closest first |
+| `get_station_daily` | Daily BelAQI, pollutants and weather for one station |
+| `rank_stations` | Stations ranked by average PM2.5, PM10, NO₂ or O₃ |
+
+**With Claude Code**, the server is registered in `.mcp.json`. Create the `venv` as in Quick Start, start Claude Code in the project folder, and approve `belgium-air-quality` when asked. Check it with `/mcp`.
+
+**Other clients** start it with:
+
+```bash
+venv/bin/python -m src.mcp_server.server   # run from the project root; speaks MCP over stdio
+```
+
+The BelAQI values are computed from daily averages: an estimate, not the official real-time index.
+
 ## dbt Model Lineage
 
 Raw Parquet
@@ -149,6 +173,10 @@ belgium-air-quality-pipeline/
 │   │   └── run_all.py             # Manual runner
 │   ├── api/                       # FastAPI
 │   │   └── main.py
+│   ├── mcp_server/                # MCP server for AI assistants
+│   │   ├── server.py              # Tool definitions
+│   │   ├── queries.py             # SQL behind each tool
+│   │   └── warehouse.py           # Download, cache and open the warehouse
 │   ├── dashboard/                 # Streamlit
 │   │   └── app.py
 │   ├── bi/                        # Metabase
@@ -181,4 +209,4 @@ belgium-air-quality-pipeline/
 
 ## License
 
-MIT
+MIT

@@ -32,3 +32,6 @@ plotly>=5.18.0
 # Dev & testing
 pytest>=8.0.0
 ruff>=0.3.0
+
+# MCP server
+mcp>=2.3,<3
